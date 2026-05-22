@@ -1,0 +1,800 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>EcoQuiz — Desarrollo Sustentable</title>
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Exo+2:wght@300;400;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #050d1a;
+    --panel: #0a1628;
+    --accent: #00ffc8;
+    --accent2: #ff6b35;
+    --accent3: #7c3aed;
+    --text: #e0f0ff;
+    --muted: #4a6fa5;
+    --correct: #00e676;
+    --wrong: #ff1744;
+    --gold: #ffd700;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Exo 2', sans-serif;
+    min-height: 100vh;
+    overflow-x: hidden;
+    position: relative;
+    display: flex;
+    flex-direction: column;
+  }
+
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image:
+      radial-gradient(1px 1px at 10% 20%, rgba(0,255,200,0.4) 0%, transparent 100%),
+      radial-gradient(1px 1px at 30% 60%, rgba(255,255,255,0.3) 0%, transparent 100%),
+      radial-gradient(1px 1px at 50% 10%, rgba(0,255,200,0.2) 0%, transparent 100%),
+      radial-gradient(1px 1px at 70% 80%, rgba(255,255,255,0.4) 0%, transparent 100%),
+      radial-gradient(1px 1px at 90% 40%, rgba(0,255,200,0.3) 0%, transparent 100%),
+      radial-gradient(1px 1px at 15% 90%, rgba(255,107,53,0.3) 0%, transparent 100%),
+      radial-gradient(1px 1px at 80% 15%, rgba(124,58,237,0.4) 0%, transparent 100%),
+      radial-gradient(1px 1px at 45% 45%, rgba(255,255,255,0.2) 0%, transparent 100%),
+      radial-gradient(1px 1px at 65% 55%, rgba(0,255,200,0.3) 0%, transparent 100%),
+      radial-gradient(2px 2px at 25% 35%, rgba(255,215,0,0.2) 0%, transparent 100%);
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  #canvas-bg {
+    position: fixed;
+    inset: 0;
+    z-index: 0;
+    pointer-events: none;
+  }
+
+  .game-wrap {
+    position: relative;
+    z-index: 1;
+    max-width: 780px;
+    margin: 0 auto;
+    padding: 20px 16px 20px;
+    flex: 1;
+    width: 100%;
+  }
+
+  /* Header */
+  .hdr { text-align: center; padding: 20px 0 10px; }
+  .hdr h1 {
+    font-family: 'Orbitron', monospace;
+    font-size: clamp(1.4rem, 4vw, 2.2rem);
+    font-weight: 900;
+    background: linear-gradient(135deg, var(--accent), var(--accent3));
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+    letter-spacing: 2px;
+    line-height: 1.2;
+  }
+  .hdr p {
+    font-size: 0.85rem;
+    color: var(--muted);
+    margin-top: 6px;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+  }
+
+  /* Stats bar */
+  .stats-bar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    background: var(--panel);
+    border: 1px solid rgba(0,255,200,0.2);
+    border-radius: 12px;
+    padding: 12px 20px;
+    margin: 18px 0;
+    gap: 8px;
+  }
+  .stat { display: flex; flex-direction: column; align-items: center; gap: 2px; }
+  .stat-val { font-family: 'Orbitron', monospace; font-size: 1.3rem; font-weight: 700; color: var(--accent); }
+  .stat-lbl { font-size: 0.65rem; color: var(--muted); text-transform: uppercase; letter-spacing: 1px; }
+  .stat-sep { width: 1px; height: 36px; background: rgba(0,255,200,0.15); }
+
+  /* Progress bar */
+  .progress-wrap {
+    background: rgba(255,255,255,0.05);
+    border-radius: 999px;
+    height: 6px;
+    margin-bottom: 18px;
+    overflow: hidden;
+  }
+  .progress-fill {
+    height: 100%;
+    background: linear-gradient(90deg, var(--accent3), var(--accent));
+    border-radius: 999px;
+    transition: width 0.5s ease;
+  }
+
+  /* Question card */
+  .q-card {
+    background: var(--panel);
+    border: 1px solid rgba(0,255,200,0.15);
+    border-radius: 20px;
+    padding: 28px 24px;
+    margin-bottom: 20px;
+    position: relative;
+    overflow: hidden;
+  }
+  .q-card::before {
+    content: '';
+    position: absolute;
+    top: -1px; left: -1px; right: -1px;
+    height: 2px;
+    background: linear-gradient(90deg, transparent, var(--accent), var(--accent3), transparent);
+    border-radius: 20px 20px 0 0;
+  }
+  .q-num { font-family: 'Orbitron', monospace; font-size: 0.7rem; color: var(--accent3); letter-spacing: 2px; text-transform: uppercase; margin-bottom: 10px; }
+  .q-text { font-size: clamp(1rem, 2.5vw, 1.2rem); font-weight: 600; line-height: 1.5; color: var(--text); margin-bottom: 20px; }
+
+  /* Hint */
+  .hint-box {
+    background: rgba(124,58,237,0.1);
+    border: 1px solid rgba(124,58,237,0.3);
+    border-radius: 10px;
+    padding: 10px 14px;
+    font-size: 0.82rem;
+    color: #a78bfa;
+    margin-bottom: 18px;
+    display: none;
+    animation: fadeIn 0.3s ease;
+  }
+  .hint-box.show { display: block; }
+
+  /* Letter reveal display */
+  .reveal-display {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    justify-content: center;
+    margin-bottom: 22px;
+    min-height: 52px;
+  }
+  .letter-cell {
+    width: 36px; height: 46px;
+    border-radius: 8px;
+    border: 1.5px solid rgba(0,255,200,0.25);
+    background: rgba(0,255,200,0.04);
+    display: flex; align-items: center; justify-content: center;
+    font-family: 'Orbitron', monospace;
+    font-size: 1.1rem; font-weight: 700;
+    color: var(--accent);
+    transition: all 0.3s ease;
+  }
+  .letter-cell.space { width: 20px; background: transparent; border-color: transparent; }
+  .letter-cell.revealed { background: rgba(0,255,200,0.12); border-color: var(--accent); animation: popIn 0.3s cubic-bezier(0.34,1.56,0.64,1); }
+  .letter-cell.correct-all { background: rgba(0,230,118,0.15); border-color: var(--correct); }
+
+  /* Input area */
+  .input-area { display: flex; gap: 10px; margin-bottom: 14px; }
+  .answer-input {
+    flex: 1;
+    background: rgba(255,255,255,0.05);
+    border: 1.5px solid rgba(0,255,200,0.25);
+    border-radius: 10px;
+    padding: 12px 16px;
+    font-family: 'Exo 2', sans-serif;
+    font-size: 1rem;
+    color: var(--text);
+    outline: none;
+    transition: border-color 0.2s;
+  }
+  .answer-input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(0,255,200,0.1); }
+  .answer-input::placeholder { color: var(--muted); }
+  .btn-check {
+    background: linear-gradient(135deg, var(--accent3), #4f46e5);
+    border: none; border-radius: 10px; padding: 12px 22px;
+    color: #fff; font-family: 'Orbitron', monospace; font-size: 0.8rem; font-weight: 700;
+    cursor: pointer; letter-spacing: 1px; transition: transform 0.1s, box-shadow 0.2s;
+    white-space: nowrap;
+  }
+  .btn-check:hover { transform: translateY(-1px); box-shadow: 0 4px 20px rgba(124,58,237,0.4); }
+  .btn-check:active { transform: translateY(0) scale(0.98); }
+
+  /* Action buttons */
+  .actions { display: flex; gap: 10px; flex-wrap: wrap; }
+  .btn-hint, .btn-skip, .btn-reveal {
+    flex: 1; min-width: 100px; padding: 9px 14px;
+    border-radius: 9px; font-family: 'Exo 2', sans-serif;
+    font-size: 0.82rem; font-weight: 600; cursor: pointer;
+    border: 1.5px solid; transition: all 0.2s; letter-spacing: 0.5px;
+  }
+  .btn-hint { background: rgba(124,58,237,0.1); border-color: rgba(124,58,237,0.4); color: #a78bfa; }
+  .btn-hint:hover { background: rgba(124,58,237,0.2); }
+  .btn-skip { background: rgba(255,107,53,0.08); border-color: rgba(255,107,53,0.3); color: var(--accent2); }
+  .btn-skip:hover { background: rgba(255,107,53,0.15); }
+  .btn-reveal { background: rgba(0,255,200,0.08); border-color: rgba(0,255,200,0.25); color: var(--accent); }
+  .btn-reveal:hover { background: rgba(0,255,200,0.15); }
+
+  /* Feedback */
+  .feedback {
+    text-align: center; font-family: 'Orbitron', monospace;
+    font-size: 1rem; font-weight: 700;
+    padding: 12px; border-radius: 10px; margin-bottom: 14px;
+    animation: fadeIn 0.3s ease; display: none;
+  }
+  .feedback.correct { display: block; background: rgba(0,230,118,0.1); border: 1px solid rgba(0,230,118,0.3); color: var(--correct); }
+  .feedback.wrong { display: block; background: rgba(255,23,68,0.1); border: 1px solid rgba(255,23,68,0.3); color: var(--wrong); }
+
+  /* Next btn */
+  .btn-next {
+    width: 100%; padding: 14px;
+    background: linear-gradient(135deg, rgba(0,255,200,0.15), rgba(0,255,200,0.05));
+    border: 1.5px solid var(--accent); border-radius: 12px;
+    color: var(--accent); font-family: 'Orbitron', monospace;
+    font-size: 0.9rem; font-weight: 700; cursor: pointer;
+    letter-spacing: 2px; transition: all 0.2s; display: none;
+  }
+  .btn-next:hover { background: linear-gradient(135deg, rgba(0,255,200,0.25), rgba(0,255,200,0.1)); box-shadow: 0 0 20px rgba(0,255,200,0.2); }
+  .btn-next.show { display: block; animation: fadeIn 0.4s ease; }
+
+  /* Screens */
+  .screen { text-align: center; padding: 40px 20px; }
+  .screen h2 {
+    font-family: 'Orbitron', monospace;
+    font-size: clamp(1.2rem, 4vw, 1.8rem);
+    margin-bottom: 16px;
+    background: linear-gradient(135deg, var(--accent), var(--accent3));
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
+  .screen p { font-size: 0.95rem; color: #8bacd4; line-height: 1.7; max-width: 500px; margin: 0 auto 24px; }
+  .btn-start {
+    background: linear-gradient(135deg, var(--accent3), var(--accent));
+    border: none; border-radius: 14px; padding: 16px 48px;
+    color: #fff; font-family: 'Orbitron', monospace;
+    font-size: 1rem; font-weight: 700; cursor: pointer;
+    letter-spacing: 2px; transition: transform 0.2s, box-shadow 0.2s;
+    box-shadow: 0 0 30px rgba(124,58,237,0.4);
+  }
+  .btn-start:hover { transform: translateY(-2px) scale(1.03); box-shadow: 0 0 50px rgba(0,255,200,0.4); }
+
+  .score-big { font-family: 'Orbitron', monospace; font-size: clamp(3rem, 10vw, 5rem); font-weight: 900; color: var(--gold); text-shadow: 0 0 40px rgba(255,215,0,0.5); margin: 20px 0; }
+  .score-label { font-size: 1rem; color: var(--muted); margin-bottom: 8px; }
+  .result-medal { font-size: 4rem; margin: 10px 0; }
+
+  /* Results breakdown */
+  .results-list { text-align: left; max-height: 300px; overflow-y: auto; margin: 20px 0; display: flex; flex-direction: column; gap: 8px; }
+  .result-item { background: rgba(255,255,255,0.03); border-radius: 10px; padding: 10px 14px; border-left: 3px solid var(--correct); font-size: 0.82rem; line-height: 1.4; }
+  .result-item.wrong-item { border-left-color: var(--wrong); }
+  .result-item .ri-q { color: var(--muted); margin-bottom: 4px; }
+  .result-item .ri-a { font-weight: 600; color: var(--text); }
+  .result-item .ri-icon { float: right; font-size: 1rem; }
+
+  /* Timer ring */
+  .timer-wrap { display: flex; align-items: center; justify-content: center; gap: 8px; }
+  .timer-ring { position: relative; width: 48px; height: 48px; }
+  .timer-ring svg { transform: rotate(-90deg); }
+  .timer-ring circle { fill: none; stroke-width: 3; }
+  .timer-ring .bg { stroke: rgba(0,255,200,0.1); }
+  .timer-ring .fg { stroke: var(--accent); stroke-linecap: round; transition: stroke-dashoffset 1s linear, stroke 0.5s; }
+  .timer-num { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-family: 'Orbitron', monospace; font-size: 0.85rem; font-weight: 700; color: var(--accent); }
+
+  /* Particles */
+  #particles { position: fixed; inset: 0; pointer-events: none; z-index: 999; }
+
+  /* Footer */
+  .site-footer {
+    position: relative;
+    z-index: 2;
+    background: rgba(10, 22, 40, 0.95);
+    border-top: 1px solid rgba(0,255,200,0.12);
+    padding: 18px 20px;
+    text-align: center;
+  }
+  .site-footer .footer-title {
+    font-family: 'Orbitron', monospace;
+    font-size: 0.65rem;
+    color: var(--accent3);
+    letter-spacing: 3px;
+    text-transform: uppercase;
+    margin-bottom: 6px;
+  }
+  .site-footer .footer-authors {
+    font-size: 0.82rem;
+    color: var(--accent);
+    font-weight: 600;
+    letter-spacing: 0.5px;
+    margin-bottom: 4px;
+  }
+  .site-footer .footer-meta {
+    font-size: 0.72rem;
+    color: var(--muted);
+    letter-spacing: 1px;
+    text-transform: uppercase;
+  }
+
+  /* Animations */
+  @keyframes fadeIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+  @keyframes popIn { 0% { transform: scale(0.5); opacity: 0; } 100% { transform: scale(1); opacity: 1; } }
+  @keyframes shake { 0%,100% { transform: translateX(0); } 20% { transform: translateX(-6px); } 40% { transform: translateX(6px); } 60% { transform: translateX(-4px); } 80% { transform: translateX(4px); } }
+  @keyframes floatUp { 0% { transform: translateY(0) scale(1); opacity: 1; } 100% { transform: translateY(-120px) scale(0.3); opacity: 0; } }
+  @keyframes glow { 0%,100% { box-shadow: 0 0 20px rgba(0,255,200,0.2); } 50% { box-shadow: 0 0 40px rgba(0,255,200,0.5); } }
+
+  .q-card.pulse { animation: glow 0.8s ease 2; }
+
+  ::-webkit-scrollbar { width: 6px; }
+  ::-webkit-scrollbar-track { background: var(--panel); }
+  ::-webkit-scrollbar-thumb { background: var(--muted); border-radius: 3px; }
+
+  @media (max-width: 480px) {
+    .letter-cell { width: 28px; height: 38px; font-size: 0.9rem; }
+    .actions { flex-direction: column; }
+  }
+</style>
+</head>
+<body>
+
+<canvas id="canvas-bg"></canvas>
+<div id="particles"></div>
+
+<div class="game-wrap">
+  <div class="hdr">
+    <h1>🌿 ECOQUIZ</h1>
+    <p>Desarrollo Sustentable · Unidad V</p>
+  </div>
+
+  <!-- Stats bar -->
+  <div class="stats-bar" id="stats-bar" style="display:none">
+    <div class="stat">
+      <span class="stat-val" id="s-score">0</span>
+      <span class="stat-lbl">Puntos</span>
+    </div>
+    <div class="stat-sep"></div>
+    <div class="stat">
+      <span class="stat-val" id="s-correct">0</span>
+      <span class="stat-lbl">Correctas</span>
+    </div>
+    <div class="stat-sep"></div>
+    <div class="stat">
+      <span class="stat-val" id="s-q">1/10</span>
+      <span class="stat-lbl">Pregunta</span>
+    </div>
+    <div class="stat-sep"></div>
+    <div class="stat timer-wrap">
+      <div class="timer-ring">
+        <svg viewBox="0 0 48 48" width="48" height="48">
+          <circle class="bg" cx="24" cy="24" r="20"/>
+          <circle class="fg" id="timer-circle" cx="24" cy="24" r="20"
+            stroke-dasharray="125.66" stroke-dashoffset="0"/>
+        </svg>
+        <div class="timer-num" id="timer-num">30</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="progress-wrap" id="prog-wrap" style="display:none">
+    <div class="progress-fill" id="prog-fill" style="width:0%"></div>
+  </div>
+
+  <!-- Intro Screen -->
+  <div id="intro-screen" class="screen">
+    <div style="font-size:3.5rem;margin-bottom:12px">🌍</div>
+    <h2>Bienvenido al EcoQuiz</h2>
+    <p>Pon a prueba tu conocimiento sobre <strong style="color:var(--accent)">Desarrollo Sustentable</strong>. Escribe la respuesta correcta. Gana más puntos respondiendo rápido y sin usar pistas.</p>
+    <div style="display:flex;gap:16px;justify-content:center;flex-wrap:wrap;margin-bottom:28px">
+      <div style="background:rgba(0,255,200,0.08);border:1px solid rgba(0,255,200,0.2);border-radius:10px;padding:12px 18px;font-size:0.82rem;color:var(--accent)">⏱ 30 seg por pregunta</div>
+      <div style="background:rgba(124,58,237,0.08);border:1px solid rgba(124,58,237,0.2);border-radius:10px;padding:12px 18px;font-size:0.82rem;color:#a78bfa">💡 Pistas disponibles</div>
+      <div style="background:rgba(255,215,0,0.08);border:1px solid rgba(255,215,0,0.2);border-radius:10px;padding:12px 18px;font-size:0.82rem;color:var(--gold)">⭐ 10 preguntas</div>
+    </div>
+    <button class="btn-start" onclick="startGame()">INICIAR QUIZ ▶</button>
+  </div>
+
+  <!-- Game Screen -->
+  <div id="game-screen" style="display:none">
+    <div class="q-card" id="q-card">
+      <div class="q-num" id="q-num">PREGUNTA 01 / 10</div>
+      <div class="q-text" id="q-text"></div>
+      <div class="hint-box" id="hint-box"></div>
+      <div class="reveal-display" id="reveal-display"></div>
+      <div class="feedback" id="feedback"></div>
+      <div class="input-area">
+        <input class="answer-input" id="answer-input" type="text" placeholder="Escribe tu respuesta aquí..." autocomplete="off"/>
+        <button class="btn-check" onclick="checkAnswer()">CHECK</button>
+      </div>
+      <div class="actions">
+        <button class="btn-hint" id="btn-hint" onclick="showHint()">💡 Pista (−50pts)</button>
+        <button class="btn-reveal" onclick="revealLetter()">🔤 Letra (−30pts)</button>
+        <button class="btn-skip" onclick="skipQuestion()">⏭ Saltar</button>
+      </div>
+    </div>
+    <button class="btn-next" id="btn-next" onclick="nextQuestion()">SIGUIENTE PREGUNTA →</button>
+  </div>
+
+  <!-- Results Screen -->
+  <div id="results-screen" style="display:none" class="screen">
+    <div class="result-medal" id="result-medal">🏆</div>
+    <h2 id="result-title">¡Quiz Completado!</h2>
+    <div class="score-label">Puntuación final</div>
+    <div class="score-big" id="final-score">0</div>
+    <p id="result-msg"></p>
+    <div class="results-list" id="results-list"></div>
+    <button class="btn-start" onclick="restartGame()">JUGAR DE NUEVO 🔄</button>
+  </div>
+</div>
+
+<!-- Footer -->
+<footer class="site-footer">
+  <div class="footer-title">© Derechos de Autor</div>
+  <div class="footer-authors">Daniel Morales Pérez &nbsp;·&nbsp; Alan Alfredo Calva</div>
+  <div class="footer-meta">Materia: Desarrollo Sustentable &nbsp;|&nbsp; Tema V</div>
+</footer>
+
+<script>
+// ── Audio Engine ──────────────────────────────────────────────────────────────
+const AC = new (window.AudioContext || window.webkitAudioContext)();
+
+function playTone(freq, type, dur, vol=0.18, delay=0) {
+  const o = AC.createOscillator();
+  const g = AC.createGain();
+  o.connect(g); g.connect(AC.destination);
+  o.type = type; o.frequency.value = freq;
+  const t = AC.currentTime + delay;
+  g.gain.setValueAtTime(0, t);
+  g.gain.linearRampToValueAtTime(vol, t + 0.01);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  o.start(t); o.stop(t + dur + 0.05);
+}
+
+function sfxCorrect() {
+  playTone(523,'sine',0.12,0.2); playTone(659,'sine',0.12,0.2,0.1);
+  playTone(784,'sine',0.15,0.2,0.2); playTone(1047,'sine',0.2,0.2,0.32);
+}
+function sfxWrong() { playTone(220,'sawtooth',0.15,0.18); playTone(180,'sawtooth',0.15,0.18,0.12); }
+function sfxReveal() { playTone(880,'sine',0.08,0.12); }
+function sfxClick() { playTone(440,'triangle',0.06,0.1); }
+function sfxTick() { playTone(800,'square',0.03,0.08); }
+function sfxGameOver() { [261,220,196,174].forEach((f,i) => playTone(f,'sine',0.3,0.15,i*0.2)); }
+function sfxWin() { [523,659,784,1047,1319].forEach((f,i) => playTone(f,'sine',0.25,0.18,i*0.1)); }
+
+// ── Particle FX ───────────────────────────────────────────────────────────────
+function burst(color, count=12) {
+  const wrap = document.getElementById('particles');
+  for (let i = 0; i < count; i++) {
+    const p = document.createElement('div');
+    const x = 40 + Math.random() * (window.innerWidth - 80);
+    const y = 100 + Math.random() * (window.innerHeight * 0.5);
+    p.style.cssText = `
+      position:fixed;left:${x}px;top:${y}px;
+      width:${6+Math.random()*6}px;height:${6+Math.random()*6}px;
+      background:${color};border-radius:50%;
+      animation:floatUp ${0.6+Math.random()*0.8}s ease forwards;
+      animation-delay:${Math.random()*0.3}s;
+      pointer-events:none;z-index:1000;
+    `;
+    wrap.appendChild(p);
+    setTimeout(() => p.remove(), 1500);
+  }
+}
+
+// ── Canvas starfield ──────────────────────────────────────────────────────────
+const cvs = document.getElementById('canvas-bg');
+const ctx2 = cvs.getContext('2d');
+let stars = [];
+function initCanvas() {
+  cvs.width = window.innerWidth;
+  cvs.height = window.innerHeight;
+  stars = Array.from({length: 80}, () => ({
+    x: Math.random()*cvs.width, y: Math.random()*cvs.height,
+    r: Math.random()*1.5+0.3, speed: Math.random()*0.3+0.05,
+    alpha: Math.random()*0.6+0.2
+  }));
+}
+function drawCanvas() {
+  ctx2.clearRect(0,0,cvs.width,cvs.height);
+  stars.forEach(s => {
+    ctx2.beginPath();
+    ctx2.arc(s.x, s.y, s.r, 0, Math.PI*2);
+    ctx2.fillStyle = `rgba(0,255,200,${s.alpha * (0.5 + 0.5*Math.sin(Date.now()*0.001 + s.x))})`;
+    ctx2.fill();
+    s.y += s.speed;
+    if (s.y > cvs.height) { s.y = 0; s.x = Math.random()*cvs.width; }
+  });
+  requestAnimationFrame(drawCanvas);
+}
+window.addEventListener('resize', initCanvas);
+initCanvas(); drawCanvas();
+
+// ── Questions (10 preguntas, nivel accesible) ─────────────────────────────────
+const QUESTIONS = [
+  {
+    q: "¿Cómo se llama el aumento del número de personas en un territorio durante un periodo de tiempo, normalmente un año?",
+    a: "CRECIMIENTO DEMOGRAFICO",
+    hint: "Mide cuántas personas más hay en un lugar con el tiempo."
+  },
+  {
+    q: "¿Cuál es la principal razón por la que muchas familias no pueden acceder a suficiente comida?",
+    a: "POBREZA",
+    hint: "Es la falta de dinero o recursos para cubrir necesidades básicas."
+  },
+  {
+    q: "¿Cómo se llama el proceso mediante el cual un país desarrolla y expande sus industrias y fábricas?",
+    a: "INDUSTRIALIZACION",
+    hint: "Es la transición de una economía agrícola a una basada en la industria."
+  },
+  {
+    q: "¿Qué tipo de inseguridad alimentaria ocurre cuando una persona no tiene acceso a suficiente comida durante mucho tiempo, de forma continua?",
+    a: "CRONICA",
+    hint: "Su nombre indica que dura por un largo periodo, no es pasajera."
+  },
+  {
+    q: "¿Qué tipo de inseguridad alimentaria es la que ocurre de forma temporal, por ejemplo en épocas de crisis o desastres?",
+    a: "TRANSITORIA",
+    hint: "Su nombre indica que es pasajera y no permanente."
+  },
+  {
+    q: "¿Cuál es el gas producido por la combustión incompleta que se emite a la atmósfera y contribuye al cambio climático?",
+    a: "MONOXIDO DE CARBONO",
+    hint: "Es un gas invisible y sin olor que se produce al quemar combustibles de forma incompleta."
+  },
+  {
+    q: "¿Cómo se llama la estrategia que busca producir bienes y servicios causando el menor daño posible al medio ambiente?",
+    a: "PRODUCCION MAS LIMPIA",
+    hint: "Su nombre sugiere que quiere 'limpiar' la forma en que fabricamos cosas."
+  },
+  {
+    q: "¿Cuáles son los dos elementos principales que generan la riqueza en una economía? (escribe ambos separados por 'y')",
+    a: "TRABAJO Y CAPITAL",
+    hint: "Uno lo aportan las personas con su esfuerzo, y el otro es el dinero o los bienes de inversión."
+  },
+  {
+    q: "¿Qué concepto describe ofrecer productos y servicios a precios competitivos mientras se reduce gradualmente el impacto ambiental?",
+    a: "ECO EFICIENCIA",
+    hint: "Combina la ecología con la eficiencia económica; se escribe en dos palabras."
+  },
+  {
+    q: "¿En qué año inició en México la expansión económica impulsada por la construcción de vías de ferrocarril?",
+    a: "1880",
+    hint: "Fue durante el Porfiriato, en la segunda mitad del siglo XIX."
+  }
+];
+
+// ── Game State ────────────────────────────────────────────────────────────────
+const TOTAL = QUESTIONS.length;
+let state = {
+  idx: 0, score: 0, correct: 0,
+  hintUsed: false, revealed: [],
+  timer: null, timeLeft: 30,
+  answered: false, hintShown: false,
+  history: []
+};
+
+function startGame() {
+  sfxClick();
+  state = { idx:0, score:0, correct:0, hintUsed:false, revealed:[], timer:null, timeLeft:30, answered:false, hintShown:false, history:[] };
+  document.getElementById('intro-screen').style.display = 'none';
+  document.getElementById('results-screen').style.display = 'none';
+  document.getElementById('game-screen').style.display = 'block';
+  document.getElementById('stats-bar').style.display = 'flex';
+  document.getElementById('prog-wrap').style.display = 'block';
+  loadQuestion();
+}
+
+function loadQuestion() {
+  const q = QUESTIONS[state.idx];
+  state.answered = false; state.hintShown = false;
+  state.revealed = []; state.timeLeft = 30; state.hintUsed = false;
+
+  document.getElementById('q-num').textContent = `PREGUNTA ${String(state.idx+1).padStart(2,'0')} / ${TOTAL}`;
+  document.getElementById('q-text').textContent = q.q;
+  document.getElementById('hint-box').classList.remove('show');
+  document.getElementById('hint-box').textContent = '';
+  document.getElementById('feedback').className = 'feedback';
+  document.getElementById('feedback').textContent = '';
+  document.getElementById('btn-next').classList.remove('show');
+  document.getElementById('answer-input').value = '';
+  document.getElementById('answer-input').disabled = false;
+  document.getElementById('btn-hint').disabled = false;
+  document.getElementById('btn-hint').style.opacity = '1';
+  document.getElementById('answer-input').focus();
+
+  updateStats();
+  buildRevealDisplay();
+  startTimer();
+
+  const card = document.getElementById('q-card');
+  card.style.animation = 'none';
+  card.offsetHeight;
+  card.style.animation = 'fadeIn 0.4s ease';
+}
+
+function buildRevealDisplay() {
+  const ans = QUESTIONS[state.idx].a;
+  const wrap = document.getElementById('reveal-display');
+  wrap.innerHTML = '';
+  [...ans].forEach((ch, i) => {
+    const cell = document.createElement('div');
+    if (ch === ' ') {
+      cell.className = 'letter-cell space';
+    } else {
+      cell.className = 'letter-cell';
+      cell.dataset.idx = i;
+      cell.textContent = state.revealed.includes(i) ? ch : '?';
+    }
+    wrap.appendChild(cell);
+  });
+}
+
+function revealLetter() {
+  if (state.answered) return;
+  const cells = document.querySelectorAll('.letter-cell:not(.space)');
+  const hidden = [];
+  cells.forEach(c => { if (c.textContent === '?') hidden.push(parseInt(c.dataset.idx)); });
+  if (hidden.length === 0) return;
+  sfxReveal();
+  const pick = hidden[Math.floor(Math.random()*hidden.length)];
+  state.revealed.push(pick);
+  state.score = Math.max(0, state.score - 30);
+  buildRevealDisplay();
+  document.querySelectorAll('.letter-cell').forEach(c => {
+    if (c.dataset.idx == pick) c.classList.add('revealed');
+  });
+  updateStats();
+}
+
+function showHint() {
+  if (state.answered || state.hintShown) return;
+  sfxClick();
+  state.hintShown = true;
+  state.score = Math.max(0, state.score - 50);
+  const hb = document.getElementById('hint-box');
+  hb.textContent = '💡 ' + QUESTIONS[state.idx].hint;
+  hb.classList.add('show');
+  document.getElementById('btn-hint').disabled = true;
+  document.getElementById('btn-hint').style.opacity = '0.4';
+  updateStats();
+}
+
+function checkAnswer() {
+  if (state.answered) return;
+  const input = document.getElementById('answer-input').value.trim().toUpperCase();
+  const correct = QUESTIONS[state.idx].a.toUpperCase();
+  processAnswer(input === correct, correct);
+}
+
+function processAnswer(isCorrect, correctAns) {
+  if (state.answered) return;
+  state.answered = true;
+  clearInterval(state.timer);
+  document.getElementById('answer-input').disabled = true;
+
+  const ans = QUESTIONS[state.idx].a;
+  const wrap = document.getElementById('reveal-display');
+  wrap.innerHTML = '';
+  [...ans].forEach(ch => {
+    const cell = document.createElement('div');
+    if (ch === ' ') { cell.className = 'letter-cell space'; }
+    else {
+      cell.className = 'letter-cell revealed ' + (isCorrect ? 'correct-all' : '');
+      cell.textContent = ch;
+    }
+    wrap.appendChild(cell);
+  });
+
+  const fb = document.getElementById('feedback');
+  if (isCorrect) {
+    const timeBonus = state.timeLeft * 3;
+    const pts = 100 + timeBonus;
+    state.score += pts;
+    state.correct++;
+    fb.textContent = `✅ ¡Correcto! +${pts} puntos (incluye bono de tiempo)`;
+    fb.className = 'feedback correct';
+    sfxCorrect();
+    burst('#00ffc8', 15); burst('#7c3aed', 8);
+  } else {
+    fb.textContent = `❌ La respuesta era: ${correctAns}`;
+    fb.className = 'feedback wrong';
+    sfxWrong();
+    burst('#ff1744', 8);
+  }
+
+  state.history.push({ q: QUESTIONS[state.idx].q, a: QUESTIONS[state.idx].a, correct: isCorrect });
+  updateStats();
+  document.getElementById('btn-next').classList.add('show');
+}
+
+function skipQuestion() {
+  if (state.answered) return;
+  sfxClick();
+  processAnswer(false, QUESTIONS[state.idx].a);
+}
+
+function nextQuestion() {
+  sfxClick();
+  state.idx++;
+  if (state.idx >= QUESTIONS.length) { showResults(); }
+  else { loadQuestion(); }
+}
+
+// Timer
+function startTimer() {
+  clearInterval(state.timer);
+  const total = 30;
+  const circ = 125.66;
+  const circle = document.getElementById('timer-circle');
+  const numEl = document.getElementById('timer-num');
+
+  function tick() {
+    state.timeLeft--;
+    numEl.textContent = state.timeLeft;
+    const pct = state.timeLeft / total;
+    circle.style.strokeDashoffset = circ * (1 - pct);
+    if (state.timeLeft <= 10) { circle.style.stroke = '#ff6b35'; numEl.style.color = '#ff6b35'; sfxTick(); }
+    if (state.timeLeft <= 5) { circle.style.stroke = '#ff1744'; numEl.style.color = '#ff1744'; }
+    if (state.timeLeft <= 0) { clearInterval(state.timer); processAnswer(false, QUESTIONS[state.idx].a); }
+  }
+
+  circle.style.stroke = 'var(--accent)';
+  numEl.style.color = 'var(--accent)';
+  circle.style.strokeDashoffset = 0;
+  numEl.textContent = 30;
+  state.timer = setInterval(tick, 1000);
+}
+
+function updateStats() {
+  document.getElementById('s-score').textContent = state.score;
+  document.getElementById('s-correct').textContent = state.correct;
+  document.getElementById('s-q').textContent = `${state.idx+1}/${TOTAL}`;
+  const pct = (state.idx / TOTAL) * 100;
+  document.getElementById('prog-fill').style.width = pct + '%';
+}
+
+function showResults() {
+  clearInterval(state.timer);
+  document.getElementById('game-screen').style.display = 'none';
+  document.getElementById('stats-bar').style.display = 'none';
+  document.getElementById('prog-wrap').style.display = 'none';
+  document.getElementById('results-screen').style.display = 'block';
+
+  document.getElementById('final-score').textContent = state.score;
+
+  const pct = state.correct / TOTAL;
+  let medal, title, msg;
+  if (pct === 1)       { medal='🏆'; title='¡PERFECTO!';       msg='Respondiste todo correctamente. ¡Eres un experto en Desarrollo Sustentable!'; sfxWin(); burst('#ffd700',25); burst('#00ffc8',20); }
+  else if (pct >= 0.8) { medal='🥇'; title='¡Excelente!';      msg='Dominas muy bien los temas de esta unidad. ¡Sigue así!'; sfxWin(); burst('#ffd700',15); }
+  else if (pct >= 0.6) { medal='🥈'; title='¡Muy Bien!';       msg='Buen trabajo. Repasa algunos conceptos para mejorar aún más.'; sfxCorrect(); burst('#c0c0c0',12); }
+  else if (pct >= 0.4) { medal='🥉'; title='Puedes Mejorar';   msg='Tienes una base, pero te recomendamos repasar el material del Tema V.'; }
+  else                  { medal='📚'; title='¡A Estudiar!';     msg='No te preocupes, practica con el material y vuelve a intentarlo.'; sfxGameOver(); }
+
+  document.getElementById('result-medal').textContent = medal;
+  document.getElementById('result-title').textContent = title;
+  document.getElementById('result-msg').textContent = `${state.correct} de ${TOTAL} correctas · ${msg}`;
+
+  const list = document.getElementById('results-list');
+  list.innerHTML = '';
+  state.history.forEach(h => {
+    const div = document.createElement('div');
+    div.className = 'result-item' + (h.correct ? '' : ' wrong-item');
+    div.innerHTML = `<div class="ri-q">${h.q.substring(0,70)}…</div><div class="ri-a">${h.a} <span class="ri-icon">${h.correct?'✅':'❌'}</span></div>`;
+    list.appendChild(div);
+  });
+}
+
+function restartGame() {
+  sfxClick();
+  document.getElementById('results-screen').style.display = 'none';
+  document.getElementById('intro-screen').style.display = 'block';
+}
+
+document.getElementById('answer-input').addEventListener('keydown', e => {
+  if (e.key === 'Enter') checkAnswer();
+});
+</script>
+</body>
+</html>
